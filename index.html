@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>문제은행</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#FFFEF6;color:#22202A;font:16px/1.6 'Malgun Gothic',sans-serif}
+form{width:min(340px,90vw);text-align:center}h1{font-size:22px}
+input,button{width:100%;font:inherit;padding:12px;border-radius:12px;border:1px solid #C9C2B0;margin-top:10px}
+button{background:#B45309;color:#fff;border:0;font-weight:700;cursor:pointer}button:disabled{opacity:.6}
+#msg{min-height:1.6em;color:#9A3412}
+</style></head><body>
+<form id="f"><h1>🔒 문제은행</h1><label for="pw">비밀번호를 넣으세요</label><input id="pw" type="password" autocomplete="current-password" autocapitalize="none" autofocus><button id="go">열기</button><p id="msg" role="alert"></p></form>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), say = t => { $('msg').textContent = t; };
+  const store = { get: () => { try { return sessionStorage.getItem('gasbank.pw'); } catch { return null; } },
+    set: v => { try { v ? sessionStorage.setItem('gasbank.pw', v) : sessionStorage.removeItem('gasbank.pw'); } catch {} } };
+  // web.bin = salt 16 + iv 12 + 잠근 내용(gzip). 비밀번호가 맞을 때만 풀립니다
+  async function unlock(pw) {
+    $('go').disabled = true; say('여는 중…');
+    try {
+      const r = await fetch('web.bin', { cache: 'no-store' }).catch(() => null);
+      if (!r || !r.ok) return say('문제를 받지 못했습니다. 인터넷 연결을 확인하고 다시 해 보세요.');
+      const b = new Uint8Array(await r.arrayBuffer());
+      const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b.slice(0, 16), iterations: 600000 }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      const zip = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(16, 28) }, key, b.slice(28)).catch(() => null);
+      if (!zip) { store.set(''); return say('비밀번호가 맞지 않습니다.'); }
+      const html = await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+      store.set(pw); // 이 탭을 닫을 때까지만 기억
+      document.open(); document.write(html); document.close();
+    } catch (e) { say('이 브라우저에서는 열 수 없습니다. 크롬이나 엣지를 최신으로 바꿔 보세요.'); }
+    finally { if ($('go')) $('go').disabled = false; }
+  }
+  $('f').onsubmit = e => { e.preventDefault(); const pw = $('pw').value.toLowerCase().replace(/[^a-z0-9]/g, ''); pw ? unlock(pw) : say('비밀번호를 넣어 주세요.'); };
+  const kept = store.get(); if (kept) unlock(kept);
+})();
+</script></body></html>
