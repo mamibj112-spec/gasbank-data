@@ -30,7 +30,7 @@ button{background:#B45309;color:#fff;border:0;font-weight:700;cursor:pointer}but
     } catch (e) { say('이 브라우저에서는 열 수 없습니다. 크롬이나 엣지를 최신으로 바꿔 보세요.'); }
     finally { if ($('go')) $('go').disabled = false; }
   }
-  $('f').onsubmit = e => { e.preventDefault(); const pw = $('pw').value.toLowerCase().replace(/[^a-z0-9]/g, ''); pw ? unlock(pw) : say('비밀번호를 넣어 주세요.'); };
+  $('f').onsubmit = e => { e.preventDefault(); const pw = $('pw').value.toLowerCase().replace(/[\s-]/g, ''); pw ? unlock(pw) : say('비밀번호를 넣어 주세요.'); };
   const kept = store.get(); if (kept) unlock(kept);
 })();
 </script></body></html>
